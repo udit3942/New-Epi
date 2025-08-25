@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Download Files</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #0088cc; /* Telegram Blue */
+            --secondary-color: #f1f3f6;
+            --text-color: #222;
+            --bg-color: #ffffff;
+            --card-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--secondary-color);
+            margin: 0;
+            padding: 15px;
+            color: var(--text-color);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .header h1 {
+            color: var(--primary-color);
+            margin: 0;
+        }
+        #fileGrid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: var(--bg-color);
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+        }
+        .card-img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+        .card-body {
+            padding: 15px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .card-title {
+            font-size: 1.1em;
+            font-weight: 600;
+            margin: 0 0 15px 0;
+            flex-grow: 1;
+        }
+        .download-btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--primary-color);
+            color: white;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .download-btn:hover {
+            background-color: #0077b3;
+        }
+        #loader {
+            text-align: center;
+            padding: 40px;
+            font-size: 18px;
+            color: #555;
+        }
+        /* Ad Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 90%;
+            width: 350px;
+            transform: scale(0.9);
+            transition: transform 0.3s;
+        }
+        .modal-overlay.active .modal-content {
+            transform: scale(1);
+        }
+        .modal-content h3 {
+            margin-top: 0;
+            color: var(--primary-color);
+        }
+        .modal-content p {
+            margin-bottom: 20px;
+            font-size: 16px;
+        }
+        #adCounter {
+            font-weight: 600;
+            font-size: 1.2em;
+        }
+        #watchAdBtn {
+            display: inline-block;
+            padding: 12px 25px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 8px;
+            border: none;
+            color: white;
+            background-color: #28a745;
+        }
+         #closeModalBtn {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 24px;
+            border: none;
+            background: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Available Files</h1>
+    </div>
+    
+    <div id="loader">Loading files...</div>
+    <div id="fileGrid"></div>
+
+    <!-- Ad Unlock Modal -->
+    <div id="adModal" class="modal-overlay">
+        <div class="modal-content">
+            <button id="closeModalBtn">&times;</button>
+            <h3>Unlock Download</h3>
+            <p>Download link ko unlock karne ke liye कृपया 2 ads dekhein.</p>
+            <p>Ads Watched: <span id="adCounter">0/2</span></p>
+            <button id="watchAdBtn">Watch Ad & Unlock</button>
+        </div>
+    </div>
+    
+    <!-- Monetag SDK -->
+    <script src='//libtl.com/sdk.js' data-zone='9770390' data-sdk='show_9770390'></script>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-database.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Aapka Firebase Configuration
+            const firebaseConfig = {
+                apiKey: "AIzaSyC9-1AoQoB3h0JWMMywad5XV9TNUGKVoh8",
+                authDomain: "ai-apps-135ee.firebaseapp.com",
+                projectId: "ai-apps-135ee",
+                storageBucket: "ai-apps-135ee.firebasestorage.app",
+                messagingSenderId: "1087340519461",
+                appId: "1:1087340519461:web:5ba31382a8153e88a15fcc",
+                measurementId: "G-05PYTLB1RX"
+            };
+
+            // Firebase App Initialize Karein
+            if (!firebase.apps.length) {
+                firebase.initializeApp(firebaseConfig);
+            }
+            const database = firebase.database();
+            const filesRef = database.ref('files');
+
+            const fileGrid = document.getElementById('fileGrid');
+            const loader = document.getElementById('loader');
+            const adModal = document.getElementById('adModal');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const watchAdBtn = document.getElementById('watchAdBtn');
+            const adCounter = document.getElementById('adCounter');
+            
+            let adState = {
+                requiredViews: 2,
+                currentViews: 0,
+                downloadUrl: null
+            };
+
+            // Firebase se files fetch karke display karein
+            filesRef.orderByChild('timestamp').on('value', (snapshot) => {
+                fileGrid.innerHTML = '';
+                loader.style.display = 'none';
+
+                if (!snapshot.exists()) {
+                    fileGrid.innerHTML = '<p>Koi file available nahi hai.</p>';
+                    return;
+                }
+                
+                let filesArray = [];
+                snapshot.forEach((childSnapshot) => {
+                    filesArray.push({ key: childSnapshot.key, ...childSnapshot.val() });
+                });
+                
+                filesArray.reverse().forEach(file => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.innerHTML = `
+                        <img src="${file.imageUrl}" alt="${file.title}" class="card-img">
+                        <div class="card-body">
+                            <h3 class="card-title">${file.title}</h3>
+                            <button class="download-btn" data-url="${file.downloadUrl}">Download</button>
+                        </div>
+                    `;
+                    fileGrid.appendChild(card);
+                });
+            });
+
+            // Download button par click handle karein
+            fileGrid.addEventListener('click', function(e) {
+                if (e.target.classList.contains('download-btn')) {
+                    const url = e.target.dataset.url;
+                    adState.downloadUrl = url;
+                    adState.currentViews = 0;
+                    updateModal();
+                    adModal.classList.add('active');
+                }
+            });
+
+            // Ad modal ko band karein
+            closeModalBtn.addEventListener('click', () => {
+                adModal.classList.remove('active');
+            });
+            adModal.addEventListener('click', (e) => {
+                if (e.target === adModal) {
+                    adModal.classList.remove('active');
+                }
+            });
+
+            // "Watch Ad" button ka logic
+            watchAdBtn.addEventListener('click', () => {
+                // Yahan Monetag ka Pop-under ad trigger hoga.
+                // User ko do baar click karna hoga.
+                adState.currentViews++;
+                updateModal();
+
+                if (adState.currentViews >= adState.requiredViews) {
+                    // 2 ads dekhne ke baad
+                    setTimeout(() => {
+                        alert('Download unlocked! Ab aap file download kar sakte hain.');
+                        adModal.classList.remove('active');
+                        window.open(adState.downloadUrl, '_blank');
+                    }, 500); // Thoda delay taaki user message padh sake
+                }
+            });
+
+            function updateModal() {
+                adCounter.textContent = `${adState.currentViews}/${adState.requiredViews}`;
+                if (adState.currentViews >= adState.requiredViews) {
+                    watchAdBtn.textContent = 'Get Download Link';
+                    watchAdBtn.style.backgroundColor = '#007bff';
+                } else {
+                    watchAdBtn.textContent = 'Watch Ad & Unlock';
+                    watchAdBtn.style.backgroundColor = '#28a745';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
